@@ -22,7 +22,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.activity.viewModels
+import android.os.SystemClock
+import java.time.LocalDate
+import kotlinx.coroutines.delay
+import android.widget.Toast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -30,7 +34,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { LifeQuest() }
+        val model by viewModels<GorevModel>()
+        setContent { KendimPlus(model) }
     }
 }
 
@@ -38,9 +43,25 @@ val mor = Color(0xFFC89AFF)
 val kart = Color(0xFF1D2040)
 val soluk = Color(0xFFBBBBD5)
 
-@Preview(showBackground = true, locale = "tr")
 @Composable
-fun LifeQuest() {
+fun KendimPlus(model: GorevModel) {
+    val ekran by model.ekran.collectAsState()
+    var simdi by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(model) {
+        model.mesaj.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+    }
+    LaunchedEffect(ekran) {
+        val e = ekran ?: return@LaunchedEffect
+        while (true) {
+            simdi = SystemClock.elapsedRealtime()
+            if (LocalDate.now().toString() != e.gun) {
+                model.yenile()
+                break
+            }
+            delay(1000)
+        }
+    }
     val sekmeler = listOf("Ana Sayfa", "Görevler", "İstatistik", "Profil")
     val simgeler = listOf(Icons.Default.Home, Icons.Default.CheckCircle,
         Icons.Default.DateRange, Icons.Default.Person)
@@ -67,7 +88,10 @@ fun LifeQuest() {
             }
         }) { bosluk ->
             Box(Modifier.padding(bosluk).fillMaxSize(), contentAlignment = Alignment.Center) {
-                if (secili == 0) AnaSayfa()
+                val e = ekran
+                if (e == null) CircularProgressIndicator()
+                else if (secili == 0) AnaSayfa(e)
+                else if (secili == 1) Gorevler(e, model, simdi)
                 else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(simgeler[secili], null, Modifier.size(44.dp), tint = mor)
                     Text(sekmeler[secili], style = MaterialTheme.typography.headlineSmall)
@@ -79,27 +103,29 @@ fun LifeQuest() {
 }
 
 @Composable
-private fun AnaSayfa() {
-    // Arayüzü denemek için örnek profil değerleri.
-    val ozellikler = listOf("Güç" to 72, "Zekâ" to 81, "Disiplin" to 68,
-        "Yaratıcılık" to 89, "Sosyallik" to 56, "Dayanıklılık" to 64)
+private fun AnaSayfa(e: Ekran) {
+    val puanlar = e.gelisim.puanlar
+    val ozellikler = Ozellik.entries.map { it.ad to puanlar.getValue(it) }
+    val seviye = seviyeBul(e.gelisim.toplam)
+    val tamamlanan = e.bugun.count { it.sira > 0 }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.logo), null, Modifier.size(34.dp))
             Spacer(Modifier.width(8.dp))
-            Text("LifeQuest", fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Text("Kendim+", fontSize = 27.sp, fontWeight = FontWeight.Bold)
         }
-        ProfilKarti("İbrahim Toraman", "Mucit", "A", 24, 60, 400)
+        ProfilKarti("İbrahim Toraman", "Toplam ${e.gelisim.toplam} XP",
+            rutbe(puanlar.values.average()), seviye.no, seviye.xp, seviye.hedef)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Özelliklerim", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text("100 üzerinden", color = soluk, fontSize = 13.sp)
         }
         RadarGrafik(ozellikler)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Ozet("Bugün", "2 / 3 görev", Color(0xFF55DFCA), Modifier.weight(1f))
-            Ozet("Günlük seri", "18 gün", Color(0xFFFFB36A), Modifier.weight(1f))
+            Ozet("Bugün", "$tamamlanan / ${e.bugun.size} görev", Color(0xFF55DFCA), Modifier.weight(1f))
+            Ozet("Bugünkü XP", "${e.gelisim.bugunXp} / 300", Color(0xFFFFB36A), Modifier.weight(1f))
         }
     }
 }
@@ -126,11 +152,11 @@ private fun ProfilKarti(ad: String, unvan: String, rutbe: String, seviye: Int, x
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Seviye $seviye", fontWeight = FontWeight.SemiBold)
-            Text("$xp / $hedef XP", color = soluk, fontSize = 14.sp)
+            Text(if (hedef == 0) "En üst seviye" else "$xp / $hedef XP", color = soluk, fontSize = 14.sp)
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF464365), CircleShape)) {
-            Box(Modifier.fillMaxWidth(xp.toFloat() / hedef).fillMaxHeight()
+            Box(Modifier.fillMaxWidth(if (hedef == 0) 1f else xp.toFloat() / hedef).fillMaxHeight()
                 .background(Brush.horizontalGradient(listOf(Color(0xFF9460FF), mor)), CircleShape))
         }
     }

@@ -18,7 +18,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun RadarGrafik(ozellikler: List<Pair<String, Int>>) {
+fun RadarGrafik(ozellikler: List<Pair<String, Double>>) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Etiket(ozellikler[0])
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -50,7 +50,7 @@ fun RadarGrafik(ozellikler: List<Pair<String, Int>>) {
                     drawLine(mor.copy(alpha = 0.35f), center, nokta(i, 1f), 1.dp.toPx())
                 }
 
-                val puanlar = ozellikler.mapIndexed { i, ozellik -> nokta(i, ozellik.second / 100f) }
+                val puanlar = ozellikler.mapIndexed { i, ozellik -> nokta(i, ozellik.second.toFloat() / 100f) }
                 val alan = altigen(puanlar)
                 drawPath(alan, Brush.verticalGradient(listOf(Color(0xB8995BFF), Color(0x505C4BBE))))
                 drawPath(alan, mor, style = Stroke(2.dp.toPx()))
@@ -67,10 +67,10 @@ fun RadarGrafik(ozellikler: List<Pair<String, Int>>) {
 }
 
 @Composable
-private fun Etiket(ozellik: Pair<String, Int>) {
+private fun Etiket(ozellik: Pair<String, Double>) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(ozellik.first, fontSize = 12.sp, lineHeight = 16.sp)
-        Text(ozellik.second.toString(), color = mor, fontSize = 16.sp,
+        Text(sayi(ozellik.second), color = mor, fontSize = 16.sp,
             fontWeight = FontWeight.Bold, lineHeight = 20.sp)
     }
 }

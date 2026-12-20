@@ -11,5 +11,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "LifeQuest"
+rootProject.name = "KendimPlus"
 include(":app")

@@ -1,6 +1,8 @@
-package com.itoraman.lifequest
+package com.itoraman.kendimplus
 
 import android.os.Bundle
+import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -20,6 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.viewModels
@@ -48,6 +53,9 @@ fun KendimPlus(model: GorevModel) {
     val ekran by model.ekran.collectAsState()
     var simdi by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val tercihler = remember(context) { context.getSharedPreferences("profil", android.content.Context.MODE_PRIVATE) }
+    var ad by remember { mutableStateOf(tercihler.getString("ad", "Yeni Kullanıcı") ?: "Yeni Kullanıcı") }
+    var fotograf by remember(context) { mutableStateOf(profilFotografiOku(context)) }
     LaunchedEffect(model) {
         model.mesaj.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
@@ -90,12 +98,14 @@ fun KendimPlus(model: GorevModel) {
             Box(Modifier.padding(bosluk).fillMaxSize(), contentAlignment = Alignment.Center) {
                 val e = ekran
                 if (e == null) CircularProgressIndicator()
-                else if (secili == 0) AnaSayfa(e)
-                else if (secili == 1) Gorevler(e, model, simdi)
-                else Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(simgeler[secili], null, Modifier.size(44.dp), tint = mor)
-                    Text(sekmeler[secili], style = MaterialTheme.typography.headlineSmall)
-                    Text("Bu bölüm henüz hazır değil.", color = soluk)
+                else when (secili) {
+                    0 -> AnaSayfa(e, ad, fotograf)
+                    1 -> Gorevler(e, model, simdi)
+                    2 -> IstatistikEkrani(e)
+                    else -> ProfilEkrani(e, ad, fotograf, { fotograf = it }) {
+                        ad = it
+                        tercihler.edit().putString("ad", it).apply()
+                    }
                 }
             }
         }
@@ -103,11 +113,12 @@ fun KendimPlus(model: GorevModel) {
 }
 
 @Composable
-private fun AnaSayfa(e: Ekran) {
+private fun AnaSayfa(e: Ekran, ad: String, fotograf: Bitmap?) {
     val puanlar = e.gelisim.puanlar
     val ozellikler = Ozellik.entries.map { it.ad to puanlar.getValue(it) }
     val seviye = seviyeBul(e.gelisim.toplam)
     val tamamlanan = e.bugun.count { it.sira > 0 }
+    val istatistik = remember(e) { istatistikHesapla(e) }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -116,8 +127,8 @@ private fun AnaSayfa(e: Ekran) {
             Spacer(Modifier.width(8.dp))
             Text("Kendim+", fontSize = 27.sp, fontWeight = FontWeight.Bold)
         }
-        ProfilKarti("İbrahim Toraman", "Toplam ${e.gelisim.toplam} XP",
-            rutbe(puanlar.values.average()), seviye.no, seviye.xp, seviye.hedef)
+        ProfilKarti(ad, "${unvanBul(puanlar)} · ${e.gelisim.toplam} XP",
+            rutbe(puanlar.values.average()), seviye.no, seviye.xp, seviye.hedef, fotograf)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Özelliklerim", fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Text("100 üzerinden", color = soluk, fontSize = 13.sp)
@@ -127,18 +138,24 @@ private fun AnaSayfa(e: Ekran) {
             Ozet("Bugün", "$tamamlanan / ${e.bugun.size} görev", Color(0xFF55DFCA), Modifier.weight(1f))
             Ozet("Bugünkü XP", "${e.gelisim.bugunXp} / 300", Color(0xFFFFB36A), Modifier.weight(1f))
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Ozet("Günlük seri", "${istatistik.seri.guncel} gün", Color(0xFFFFB36A), Modifier.weight(1f))
+            Ozet("Toplam görev", istatistik.toplamGorev.toString(), mor, Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-private fun ProfilKarti(ad: String, unvan: String, rutbe: String, seviye: Int, xp: Int, hedef: Int) {
+fun ProfilKarti(ad: String, unvan: String, rutbe: String, seviye: Int, xp: Int, hedef: Int, fotograf: Bitmap? = null) {
     val renkler = listOf(Color(0xFF31285A), kart)
     Column(Modifier.fillMaxWidth().background(Brush.linearGradient(renkler),
         RoundedCornerShape(22.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(50.dp).background(mor, CircleShape), Alignment.Center) {
-                Text(ad.split(" ").joinToString("") { it.take(1) }, color = kart,
+                if (fotograf != null) Image(fotograf.asImageBitmap(), "Profil fotoğrafı",
+                    Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                else Text(ad.split(Regex("\\s+")).filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }, color = kart,
                     fontWeight = FontWeight.Bold, fontSize = 20.sp)
             }
             Column(Modifier.weight(1f)) {
@@ -156,14 +173,15 @@ private fun ProfilKarti(ad: String, unvan: String, rutbe: String, seviye: Int, x
         }
         Spacer(Modifier.height(8.dp))
         Box(Modifier.fillMaxWidth().height(9.dp).background(Color(0xFF464365), CircleShape)) {
-            Box(Modifier.fillMaxWidth(if (hedef == 0) 1f else xp.toFloat() / hedef).fillMaxHeight()
+            val oran by animateFloatAsState(if (hedef == 0) 1f else xp.toFloat() / hedef, label = "XP")
+            Box(Modifier.fillMaxWidth(oran.coerceIn(0f, 1f)).fillMaxHeight()
                 .background(Brush.horizontalGradient(listOf(Color(0xFF9460FF), mor)), CircleShape))
         }
     }
 }
 
 @Composable
-private fun Ozet(baslik: String, deger: String, renk: Color, modifier: Modifier) {
+fun Ozet(baslik: String, deger: String, renk: Color, modifier: Modifier) {
     Column(modifier.background(kart, RoundedCornerShape(18.dp)).padding(16.dp)) {
         Text(baslik, color = soluk, fontSize = 14.sp)
         Text(deger, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = renk)

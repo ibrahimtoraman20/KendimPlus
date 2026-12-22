@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.itoraman.lifequest"
+    namespace = "com.itoraman.kendimplus"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.itoraman.lifequest"
+        applicationId = "com.itoraman.kendimplus"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 3
+        versionName = "1.1"
     }
     buildFeatures { compose = true }
 }

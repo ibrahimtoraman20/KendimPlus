@@ -1,4 +1,4 @@
-package com.itoraman.lifequest
+package com.itoraman.kendimplus
 
 import org.junit.Test
 import kotlin.math.abs

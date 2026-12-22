@@ -1,4 +1,4 @@
-package com.itoraman.lifequest
+package com.itoraman.kendimplus
 
 import java.util.Locale
 import kotlin.math.min
@@ -67,7 +67,6 @@ fun rutbe(ortalama: Double) = when {
     else -> "E"
 }
 
-// Eşiği aşan dakikalar sonraki kademenin oranıyla değerlendirilir.
 fun ilerlet(puan: Double, dakika: Double): Double {
     var deger = puan
     var kalan = dakika
@@ -83,6 +82,7 @@ fun ilerlet(puan: Double, dakika: Double): Double {
 
 class Gelisim(sonuclar: List<Sonuc>, bugun: String) {
     val puanlar = Ozellik.entries.associateWith { 10.0 }.toMutableMap()
+    val gunXp = mutableMapOf<String, Int>()
     private var gun = ""
     private var gunBasi = puanlar.toMap()
     var bugunXp = 0
@@ -97,6 +97,7 @@ class Gelisim(sonuclar: List<Sonuc>, bugun: String) {
             val odul = hesapla(gorev)
             toplam += odul.xp
             bugunXp += odul.xp
+            gunXp[tarih] = bugunXp
             if (gorev.ozel && gorev.dakika == 0) ozelXp += odul.xp
             puanlar[gorev.tur] = puanlar.getValue(gorev.tur) + odul.artis
         }
@@ -112,6 +113,7 @@ class Gelisim(sonuclar: List<Sonuc>, bugun: String) {
     }
 
     fun hesapla(g: Gorev): Odul {
+        if (g.xp <= 0) return Odul(0, 0.0)
         var xp = min(g.xp, 300 - bugunXp)
         if (g.ozel && g.dakika == 0) xp = min(xp, 30 - ozelXp)
         val once = puanlar.getValue(g.tur)

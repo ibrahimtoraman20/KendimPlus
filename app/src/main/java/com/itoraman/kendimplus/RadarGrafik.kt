@@ -1,6 +1,8 @@
-package com.itoraman.lifequest
+package com.itoraman.kendimplus
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,6 +21,10 @@ import kotlin.math.sin
 
 @Composable
 fun RadarGrafik(ozellikler: List<Pair<String, Double>>) {
+    val oranlar = ozellikler.mapIndexed { i, o ->
+        val oran by animateFloatAsState(o.second.toFloat() / 100f, label = "Özellik $i")
+        oran
+    }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Etiket(ozellikler[0])
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -29,7 +35,6 @@ fun RadarGrafik(ozellikler: List<Pair<String, Double>>) {
             }
             Canvas(Modifier.weight(2.2f).aspectRatio(0.9f)) {
                 val yaricap = size.height * 0.46f
-                // İlk eksen yukarı bakar. Diğer eksenler 60 derece aralıklarla çizilir.
                 fun nokta(i: Int, oran: Float): Offset {
                     val aci = i * Math.PI / 3
                     return center + Offset(sin(aci).toFloat(), -cos(aci).toFloat()) * yaricap * oran
@@ -50,7 +55,7 @@ fun RadarGrafik(ozellikler: List<Pair<String, Double>>) {
                     drawLine(mor.copy(alpha = 0.35f), center, nokta(i, 1f), 1.dp.toPx())
                 }
 
-                val puanlar = ozellikler.mapIndexed { i, ozellik -> nokta(i, ozellik.second.toFloat() / 100f) }
+                val puanlar = oranlar.mapIndexed { i, oran -> nokta(i, oran.coerceIn(0f, 1f)) }
                 val alan = altigen(puanlar)
                 drawPath(alan, Brush.verticalGradient(listOf(Color(0xB8995BFF), Color(0x505C4BBE))))
                 drawPath(alan, mor, style = Stroke(2.dp.toPx()))
